@@ -2,12 +2,14 @@
 # -*- coding: utf-8 -*-
 """
 app.py
-유튜브 페인포인트 수집 & 조회 웹 대시보드 (Streamlit) — BYOK 버전.
+유튜브 페인포인트 수집 & 조회 웹 대시보드 (Streamlit) — 개인 테스트 모드.
 
-BYOK(Bring Your Own Key):
-  유저가 자기 YouTube Data API 키를 직접 입력 → 그 키(=그 유저의 할당량)로 수집.
-  키와 결과는 서버에 저장하지 않음 — 브라우저 세션 안에서만 유지되고,
-  새로고침/종료하면 사라짐. (필요하면 CSV로 내려받기)
+키 처리:
+  API 키를 화면에서 입력받지 않고, 서버 설정에서 읽음.
+    - 로컬 실행: 같은 폴더의 .env 의 YOUTUBE_API_KEY
+    - Streamlit Cloud: 앱 Secrets 의 YOUTUBE_API_KEY
+  ⚠️ 내 키가 서버에 심기므로, 앱은 반드시 비공개(로그인 필요)로 유지할 것.
+     (공개하면 접속자 누구나 내 할당량을 소모함)
 
 로컬 실행:
   pip install -r requirements.txt
@@ -16,8 +18,8 @@ BYOK(Bring Your Own Key):
 수집 로직은 needfinder_youtube.py 를 그대로 재사용합니다.
 """
 
+import os
 from datetime import datetime
-from pathlib import Path
 
 import pandas as pd
 import requests
@@ -28,6 +30,17 @@ import needfinder_youtube as nf  # 검증된 수집 로직 재사용
 CSV_COLS = ["source", "video_id", "video_title", "comment_id",
             "author", "text", "like_count", "published_at",
             "matched_signals", "query", "collected_at"]
+
+
+def get_api_key():
+    """서버 설정에서 키를 읽음: Streamlit Cloud면 secrets, 로컬이면 .env."""
+    try:
+        if "YOUTUBE_API_KEY" in st.secrets:
+            return st.secrets["YOUTUBE_API_KEY"]
+    except Exception:
+        pass  # secrets.toml 자체가 없는 로컬 환경
+    # needfinder_youtube 가 import 시 .env 를 이미 로드해 둠
+    return os.getenv("YOUTUBE_API_KEY", "")
 
 
 # ─────────────────────────────────────────────────────────────
@@ -102,25 +115,17 @@ st.title("🔍 니즈파인더 — 유튜브 페인포인트 수집기")
 if "data" not in st.session_state:
     st.session_state["data"] = pd.DataFrame(columns=CSV_COLS)
 
-# ---- 사이드바: 내 키 입력 + 수집 컨트롤 ----
+# ---- 사이드바: 수집 컨트롤 (키는 서버 설정에서 로드, 화면엔 노출 안 함) ----
+api_key = get_api_key()
+
 with st.sidebar:
-    st.header("① 내 API 키")
-    st.caption("🔒 입력한 키는 **저장되지 않습니다.** 이 브라우저 세션에서만 쓰이고, "
-               "새로고침하면 다시 입력해야 합니다.")
-    api_key = st.text_input("YouTube Data API 키", type="password",
-                            placeholder="AIza...")
+    if api_key:
+        st.caption("🔑 API 키 연결됨 (서버 설정)")
+    else:
+        st.error("API 키가 설정돼 있지 않습니다. 로컬은 .env, "
+                 "Streamlit Cloud는 Secrets 에 YOUTUBE_API_KEY 를 넣으세요.")
 
-    with st.expander("❓ API 키 발급 방법"):
-        st.markdown(
-            "1. [Google Cloud Console](https://console.cloud.google.com) 접속\n"
-            "2. 새 프로젝트 생성\n"
-            "3. `API 및 서비스 → 라이브러리`에서 **YouTube Data API v3** 검색 → **사용** 클릭\n"
-            "4. `사용자 인증 정보 → + 사용자 인증 정보 만들기 → API 키`\n"
-            "5. 생성된 `AIza...` 키를 위에 붙여넣기\n\n"
-            "무료 할당량은 **하루 10,000 유닛**(검색 약 100회)입니다."
-        )
-
-    st.header("② 수집하기")
+    st.header("수집하기")
     default_q = "\n".join(nf.QUERIES)
     query_text = st.text_area("검색 키워드 (한 줄에 하나씩)", value=default_q,
                               height=120)
