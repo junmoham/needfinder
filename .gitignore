@@ -1,0 +1,20 @@
+# 민감정보·인증
+.env
+storageState.json
+.streamlit/secrets.toml
+
+# 파이썬
+__pycache__/
+*.log
+
+# 로컬 개발 설정 (배포 저장소엔 불필요)
+.claude/
+
+# 산출물·임시파일
+output/
+temp/
+
+# 수집 결과 CSV (개별 실행 산출물)
+youtube_painpoints_*.csv
+merged_painpoints_*.csv
+signal_frequency_*.csv
